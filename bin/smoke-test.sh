@@ -103,13 +103,13 @@ cache=$(header X-Cache "$BASE/")
 [[ $cache == HIT ]] || fail "/: second request has X-Cache \"$cache\", expected HIT"
 ok "/ second request -> X-Cache: HIT"
 cc=$(header Cache-Control "$BASE/")
-[[ $cc == "public, max-age=0, s-maxage=300" ]] || fail "/: Cache-Control is \"$cc\""
+[[ $cc == "public, max-age=0, s-maxage=300, no-transform" ]] || fail "/: Cache-Control is \"$cc\""
 ok "/ anonymous -> Cache-Control: $cc"
 
 cache=$(header X-Cache -H "Cookie: wordpress_logged_in_x=1" "$BASE/")
 [[ $cache == BYPASS ]] || fail "/ with a wordpress_logged_in_ cookie: X-Cache is \"$cache\", expected BYPASS"
 cc=$(header Cache-Control -H "Cookie: wordpress_logged_in_x=1" "$BASE/")
-[[ $cc == "private, no-store" ]] || fail "/ with a wordpress_logged_in_ cookie: Cache-Control is \"$cc\""
+[[ $cc == "private, no-store, no-transform" ]] || fail "/ with a wordpress_logged_in_ cookie: Cache-Control is \"$cc\""
 ok "/ with a wordpress_logged_in_ cookie -> X-Cache: BYPASS, Cache-Control: $cc"
 for cookie in "wordpress_sec_x=1" "wp-postpass_x=1"; do
     cache=$(header X-Cache -H "Cookie: $cookie" "$BASE/")
