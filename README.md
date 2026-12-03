@@ -92,6 +92,8 @@ this width; a phone takes a 37 KB file for the same picture. What keeps the rest
 * The board, the ticket and the journey line are drawn in CSS.
 * The board sends the browser only the stations it offers.
 * nginx serves pages from a cache that is emptied when content changes.
+* Text is compressed on its way out: pages with gzip, and stylesheets, scripts and SVG
+  with Brotli or gzip, whichever the browser takes.
 
 ## Run it
 

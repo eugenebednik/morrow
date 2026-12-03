@@ -144,9 +144,21 @@ expect_status 200 "$asset" "$BASE$asset"
 cc=$(header Cache-Control "$BASE$asset")
 [[ $cc == "public, max-age=31536000, immutable" ]] || fail "$asset: Cache-Control is \"$cc\""
 ok "$asset -> Cache-Control: $cc"
-enc=$(header Content-Encoding -H "Accept-Encoding: gzip" "$BASE/")
-[[ $enc == gzip ]] || fail "/: not compressed for Accept-Encoding: gzip (Content-Encoding \"$enc\")"
-ok "/ is gzip-compressed on request"
+# A page is gzip whatever else the client takes: Cloudflare asks with "br, gzip"
+# and passes a no-transform page on as it got it (docker/nginx/nginx.conf,
+# @wordpress). The Via header is what Fly's proxy adds to every request.
+for accept in "gzip" "br, gzip" "zstd, br, gzip"; do
+    enc=$(header Content-Encoding -H "Via: 2 fly.io" -H "Accept-Encoding: $accept" "$BASE/")
+    [[ $enc == gzip ]] || fail "/: Accept-Encoding: $accept got Content-Encoding \"$enc\" (expected gzip)"
+done
+vary=$(header Vary -H "Via: 2 fly.io" -H "Accept-Encoding: gzip" "$BASE/")
+[[ $vary == *Accept-Encoding* ]] || fail "/: Vary is \"$vary\" (expected Accept-Encoding)"
+ok "/ is gzip-compressed for gzip, \"br, gzip\" and \"zstd, br, gzip\" clients, and varies on Accept-Encoding"
+enc=$(header Content-Encoding -H "Via: 2 fly.io" -H "Accept-Encoding: gzip" "$BASE$asset")
+[[ $enc == gzip ]] || fail "$asset: not compressed for Accept-Encoding: gzip (Content-Encoding \"$enc\")"
+enc=$(header Content-Encoding -H "Via: 2 fly.io" -H "Accept-Encoding: br, gzip" "$BASE$asset")
+[[ $enc == br ]] || fail "$asset: Accept-Encoding: br, gzip got Content-Encoding \"$enc\" (expected br)"
+ok "$asset is gzip for a gzip-only client and Brotli for one that takes it"
 
 # --- paths that never answer, with or without the gate header ----------------
 blocked=(

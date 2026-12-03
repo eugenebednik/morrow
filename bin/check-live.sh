@@ -90,6 +90,15 @@ done
 ok "/ has the security headers (CSP, nosniff, frame options, referrer policy)"
 if grep -iq '^X-Powered-By:' "$headers"; then fail "/: X-Powered-By is present"; fi
 ok "/ does not say which PHP runs it"
+# Compressed for every client, also one that takes gzip but not Brotli. Behind a
+# CDN this only holds when the origin sends pages as gzip (see @wordpress in
+# docker/nginx/nginx.conf).
+for accept in "gzip" "br, gzip"; do
+    enc=$(curl -s -o /dev/null -D - --max-time 60 ${via[@]+"${via[@]}"} -H "Accept-Encoding: $accept" "$PUBLIC/" \
+        | tr -d '\r' | awk 'tolower($1) == "content-encoding:" { print $2; exit }')
+    [[ $enc == gzip ]] || fail "/: asked with Accept-Encoding: $accept, got Content-Encoding \"${enc:-none}\" (expected gzip)"
+done
+ok "/ is gzip-compressed, for a gzip-only client too"
 info "time to first byte: ${ttfb}s; X-Cache: $(grep -i '^x-cache:' "$headers" | tr -d '\r' | cut -d' ' -f2- || true); CF-Cache-Status: $(grep -i '^cf-cache-status:' "$headers" | tr -d '\r' | cut -d' ' -f2- || true)"
 
 # --- plain HTTP is redirected ------------------------------------------------------
