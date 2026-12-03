@@ -18,10 +18,10 @@
 <!-- /wp:group -->
 
 <!-- wp:group {"align":"full","className":"is-style-royal","style":{"spacing":{"padding":{"top":"1.125rem","bottom":"1.125rem"}}},"layout":{"type":"constrained","contentSize":"80rem"}} -->
-<div class="wp-block-group alignfull is-style-royal" style="padding-top:1.125rem;padding-bottom:1.125rem"><!-- wp:group {"layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between"}} -->
-<div class="wp-block-group"><!-- wp:site-title {"level":0} /-->
+<div class="wp-block-group alignfull is-style-royal" style="padding-top:1.125rem;padding-bottom:1.125rem"><!-- wp:group {"className":"morrow-masthead","layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between"}} -->
+<div class="wp-block-group morrow-masthead"><!-- wp:site-title {"level":0} /-->
 
-<!-- wp:navigation {"overlayMenu":"never","ariaLabel":"<?php esc_attr_e( 'Main', 'morrow' ); ?>","layout":{"type":"flex","flexWrap":"wrap","justifyContent":"left"}} -->
+<!-- wp:navigation {"overlayMenu":"never","ariaLabel":"<?php esc_attr_e( 'Main', 'morrow' ); ?>","layout":{"type":"flex","flexWrap":"nowrap","justifyContent":"left"}} -->
 <!-- wp:navigation-link {"label":"<?php esc_attr_e( 'Routes', 'morrow' ); ?>","url":"<?php echo esc_url( home_url( '/routes/' ) ); ?>","kind":"custom"} /-->
 
 <!-- wp:navigation-link {"label":"<?php esc_attr_e( 'Cabins', 'morrow' ); ?>","url":"<?php echo esc_url( home_url( '/cabins/' ) ); ?>","kind":"custom"} /-->

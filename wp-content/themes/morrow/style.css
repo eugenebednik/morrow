@@ -21,27 +21,113 @@ Update URI: false
  */
 
 /*
- * Stand-ins shown until the webfont arrives. Each is Arial scaled to the width
- * and line box of Archivo at the weight and width it replaces, so the text
- * does not move when the font swaps in.
+ * Stand-ins shown until the webfont arrives: Arial scaled to the width and
+ * line box of Archivo, so the text does not move when the font swaps in.
+ *
+ * Archivo is a variable font and the theme uses it from 68% to 125% wide, in
+ * 4 weights. One scale cannot stand in for all of that (a condensed bold line
+ * is 72% as wide as Arial Bold, the site name 128%), and text that wraps
+ * differently in the stand-in moves everything under it. So there is one face
+ * per width and weight in use; the browser picks by font-stretch first, then
+ * by font-weight, exactly as it does for the real font. The scales were
+ * measured in Chrome against the text of the site (width of Archivo divided by
+ * width of Arial at the same size); the ascent and descent are Archivo's own,
+ * divided by the scale.
  */
+
+/* Body text. */
 @font-face {
 	font-family: "Archivo Fallback";
 	src: local("Arial"), local("ArialMT"), local("Arimo"), local("Liberation Sans"), local("Helvetica Neue"), local("Roboto");
 	font-weight: 100 549;
+	font-stretch: 50% 200%;
 	size-adjust: 98.3%;
 	ascent-override: 89.3%;
 	descent-override: 21.4%;
 	line-gap-override: 0%;
 }
 
+/* Condensed figures and dates. */
 @font-face {
 	font-family: "Archivo Fallback";
 	src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold"), local("Helvetica Neue Bold"), local("Roboto Bold");
 	font-weight: 550 900;
-	size-adjust: 115.7%;
-	ascent-override: 75.9%;
+	font-stretch: 50% 84%;
+	size-adjust: 72.1%;
+	ascent-override: 121.8%;
+	descent-override: 29.2%;
+	line-gap-override: 0%;
+}
+
+/* Semi-bold at the normal width: the menu, labels. */
+@font-face {
+	font-family: "Archivo Fallback";
+	src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold"), local("Helvetica Neue Bold"), local("Roboto Bold");
+	font-weight: 550 649;
+	font-stretch: 85% 106%;
+	size-adjust: 95.2%;
+	ascent-override: 92.2%;
+	descent-override: 22.1%;
+	line-gap-override: 0%;
+}
+
+/* Bold at the normal width. */
+@font-face {
+	font-family: "Archivo Fallback";
+	src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold"), local("Helvetica Neue Bold"), local("Roboto Bold");
+	font-weight: 650 749;
+	font-stretch: 85% 106%;
+	size-adjust: 98.4%;
+	ascent-override: 89.2%;
+	descent-override: 21.4%;
+	line-gap-override: 0%;
+}
+
+/* Extra-bold at the normal width. */
+@font-face {
+	font-family: "Archivo Fallback";
+	src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold"), local("Helvetica Neue Bold"), local("Roboto Bold");
+	font-weight: 750 900;
+	font-stretch: 85% 106%;
+	size-adjust: 103.2%;
+	ascent-override: 85.1%;
+	descent-override: 20.4%;
+	line-gap-override: 0%;
+}
+
+/* Small headings (112%). */
+@font-face {
+	font-family: "Archivo Fallback";
+	src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold"), local("Helvetica Neue Bold"), local("Roboto Bold");
+	font-weight: 550 900;
+	font-stretch: 107% 115%;
+	size-adjust: 115.5%;
+	ascent-override: 76.0%;
 	descent-override: 18.2%;
+	line-gap-override: 0%;
+}
+
+/* Large headings (118%). */
+@font-face {
+	font-family: "Archivo Fallback";
+	src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold"), local("Helvetica Neue Bold"), local("Roboto Bold");
+	font-weight: 550 900;
+	font-stretch: 116% 121%;
+	size-adjust: 121.6%;
+	ascent-override: 72.2%;
+	descent-override: 17.3%;
+	line-gap-override: 0%;
+}
+
+/* The site name (125%). */
+@font-face {
+	font-family: "Archivo Fallback";
+	src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold"), local("Helvetica Neue Bold"), local("Roboto Bold");
+	font-weight: 550 900;
+	font-stretch: 122% 200%;
+	size-adjust: 128.0%;
+	ascent-override: 68.6%;
+	descent-override: 16.4%;
 	line-gap-override: 0%;
 }
 
@@ -110,6 +196,49 @@ main > .wp-block-post-content {
 }
 
 /* Header ------------------------------------------------------------- */
+
+/*
+ * Where the menu sits is decided by the width of the screen, never by how wide
+ * its text happens to be. On a slow connection the first paint uses the
+ * stand-in font, and a menu that needs 2 rows in one font and 1 in the other
+ * moves the whole page when the webfont arrives (measured before this rule:
+ * 46px on screens 375 to 429px wide).
+ */
+.wp-block-group.morrow-masthead {
+	flex-wrap: nowrap;
+}
+
+.morrow-masthead .wp-block-navigation-item__content {
+	white-space: nowrap;
+}
+
+@media (max-width: 35.99rem) {
+
+	/* The menu takes a row of its own under the name. */
+	.wp-block-group.morrow-masthead {
+		flex-wrap: wrap;
+	}
+
+	.morrow-masthead .wp-block-navigation {
+		flex-basis: 100%;
+		max-inline-size: 100%;
+		overflow-x: auto;
+		scrollbar-width: none;
+	}
+}
+
+@media (max-width: 29.99rem) {
+
+	/* 4 links on one row, down to a screen 320px wide. */
+	.morrow-masthead .wp-block-navigation {
+		font-size: 0.9375rem;
+	}
+
+	.morrow-masthead .wp-block-navigation,
+	.morrow-masthead .wp-block-navigation .wp-block-navigation__container {
+		column-gap: 0.75rem;
+	}
+}
 
 .wp-block-site-title {
 	font-stretch: 125%;
