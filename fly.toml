@@ -10,7 +10,7 @@
 # /wp-admin/ and /wp-json/ (docker/entrypoint.sh, step 6). Cloudflare adds the
 # header for the owner; without the secret those paths answer 404 to everyone.
 
-app = "morrow-demo"
+app = "eugenebednik-morrow"
 primary_region = "lax"
 
 # The entrypoint lets nginx and php-fpm finish open requests on SIGTERM and
