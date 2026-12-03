@@ -1,0 +1,27 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/theme.json",
+	"version": 3,
+	"slug": "board",
+	"title": "Board (near black)",
+	"blockTypes": [ "core/group" ],
+	"styles": {
+		"color": {
+			"background": "var:preset|color|board",
+			"text": "var:preset|color|paper"
+		},
+		"elements": {
+			"button": {
+				"color": {
+					"background": "var:preset|color|sky",
+					"text": "var:preset|color|ink"
+				},
+				":hover": {
+					"color": {
+						"background": "var:preset|color|paper",
+						"text": "var:preset|color|ink"
+					}
+				}
+			}
+		}
+	}
+}

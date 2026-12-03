@@ -1,0 +1,322 @@
+name: Update check
+
+# Once a day: is there a newer WordPress, SQLite Database Integration plugin or
+# WP-CLI than the version pinned in the Dockerfile? If there is, it becomes a
+# pull request that has already been tested:
+#
+#   Look for newer versions ──> Open the pull request ──> Checks ──> Report on the pull request ──> Summary
+#
+# "Checks" is ci.yml, run here against the branch of the bump. It has to be
+# started from this workflow: a pull request opened with the workflow's own
+# token does not start other workflows (GitHub's rule against endless loops),
+# so it would otherwise wait untested. The result (image built with the new
+# version, smoke test, browser check) is written on the pull request as a
+# comment.
+#
+# Nothing is merged here. A person reads the release notes and the result, and
+# merges; only that reaches main and, through deploy.yml, Fly.io.
+#
+# One component per run, so that each bump has its own image and its own test
+# result. When two are behind, the second follows on the next run.
+#
+# The comparing is done by bin/update-versions.py, which runs on a laptop too.
+# Base images, Actions, npm and Composer packages are Dependabot's part
+# (.github/dependabot.yml).
+on:
+  schedule:
+    - cron: '23 5 * * *'   # every day at 05:23 UTC (not on the hour, when the scheduler is busiest)
+  workflow_dispatch:
+    inputs:
+      dry-run:
+        description: Only report what is newer, open no pull request
+        type: boolean
+        default: false
+
+# Each job asks for what it needs. This is the only workflow in the repository
+# with write access to it; ci.yml and deploy.yml only read.
+permissions: {}
+
+# Two runs at once could open the same pull request twice.
+concurrency:
+  group: update-check
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash   # with -o pipefail: a failing command in a pipe fails the step
+
+jobs:
+  find:
+    name: Look for newer versions
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: read   # to see which bumps were proposed before
+    outputs:
+      component: ${{ steps.choose.outputs.component }}
+      newest: ${{ steps.choose.outputs.newest }}
+      branch: ${{ steps.choose.outputs.branch }}
+      title: ${{ steps.choose.outputs.title }}
+      update: ${{ steps.choose.outputs.update }}   # everything about the bump, as JSON
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      # WordPress is asked the way a WordPress site asks (api.wordpress.org
+      # /core/version-check); see the top of the script for the other two.
+      - name: Compare the pinned versions with the newest releases
+        env:
+          GITHUB_TOKEN: ${{ github.token }}   # sent to api.github.com only, for its rate limit
+        run: |
+          python3 bin/update-versions.py --json > "$RUNNER_TEMP/versions.json"
+          {
+            echo "## Pinned versions"
+            echo
+            echo "| Component | Pinned in the Dockerfile | Newest release |"
+            echo "|---|---|---|"
+            jq -r '.[] | "| \(.name) | \(.pinned) | \(if .update then "**\(.newest)** (\(.kind))" else "\(.newest), up to date" end) |"' \
+              "$RUNNER_TEMP/versions.json"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # A pull request for the same version counts in any state: open (already
+      # proposed), merged (done) or closed (declined, so it is not opened again).
+      - name: Choose the first one that has no pull request yet
+        id: choose
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          while IFS=$'\t' read -r component branch; do
+            number=$(gh pr list --head "$branch" --state all --json number --jq '.[0].number // empty')
+            if [ -n "$number" ]; then
+              echo "$branch: pull request #$number exists, nothing to do." | tee -a "$GITHUB_STEP_SUMMARY"
+              continue
+            fi
+            update=$(jq -c --arg component "$component" '.[] | select(.component == $component)' "$RUNNER_TEMP/versions.json")
+            {
+              echo "component=$component"
+              echo "branch=$branch"
+              echo "newest=$(jq -r .newest <<< "$update")"
+              echo "title=$(jq -r .title <<< "$update")"
+              echo "update=$update"
+            } >> "$GITHUB_OUTPUT"
+            echo "Chosen: $(jq -r .title <<< "$update")"
+            break
+          done < <(jq -r '.[] | select(.update) | [.component, .branch] | @tsv' "$RUNNER_TEMP/versions.json")
+
+  propose:
+    name: Open the pull request
+    needs: find
+    if: needs.find.outputs.component != '' && !inputs.dry-run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write        # push the branch of the bump
+      pull-requests: write   # open the pull request, close the one it replaces
+    outputs:
+      number: ${{ steps.open.outputs.number }}
+      url: ${{ steps.open.outputs.url }}
+    env:
+      COMPONENT: ${{ needs.find.outputs.component }}
+      BRANCH: ${{ needs.find.outputs.branch }}
+      TITLE: ${{ needs.find.outputs.title }}
+      UPDATE: ${{ needs.find.outputs.update }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      # The script downloads the new file and writes its SHA256 next to the
+      # version. Afterwards the Dockerfile must say exactly what the first job
+      # announced, and nothing else may have changed.
+      - name: Rewrite the Dockerfile
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          python3 bin/update-versions.py --apply "$COMPONENT"
+          jq -r '.args | to_entries[] | "ARG \(.key)=\(.value)"' <<< "$UPDATE" | while IFS= read -r line; do
+            grep -qxF "$line" Dockerfile || { echo "::error::The Dockerfile does not contain: $line"; exit 1; }
+          done
+          if [ "$(git status --porcelain)" != " M Dockerfile" ]; then
+            git status --porcelain
+            echo "::error::Expected a change in the Dockerfile and nowhere else."
+            exit 1
+          fi
+
+      - name: Commit it to its own branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch --create "$BRANCH"
+          git commit --quiet --message "$TITLE" --message "$(jq -r .release_url <<< "$UPDATE")" Dockerfile
+          # --force replaces a branch left behind by a run that failed before
+          # it could open its pull request. No pull request uses it yet.
+          git push --force origin "$BRANCH"
+
+      - name: Open the pull request
+        id: open
+        env:
+          BASE: ${{ github.ref_name }}   # the branch this run read the Dockerfile from
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          field() { jq -r "$1 // empty" <<< "$UPDATE"; }
+          released=$(field .released)
+          notes=$(jq -r '.notes[] | "- \(.)"' <<< "$UPDATE")
+          elsewhere=$(jq -r '.also_named_in[] | "- \(.)"' <<< "$UPDATE")
+          changed=$(git diff --unified=0 HEAD~1 -- Dockerfile | grep '^[+-]ARG')
+
+          # The code block is fenced with ~~~: a backtick would start a command
+          # inside this here-document.
+          cat > "$RUNNER_TEMP/body.md" <<EOF
+          **$(field .name) $(field .pinned) to $(field .newest)** ($(field .kind))
+
+          Release notes: $(field .release_url)
+          ${released:+Released: $released}
+
+          ### What changes
+
+          ~~~diff
+          $changed
+          ~~~
+
+          $notes
+
+          ${elsewhere:+The old version number is also written here, which this pull request does not touch:}
+
+          $elsewhere
+
+          ### How it is tested
+
+          This pull request was opened by the Update check workflow with the repository's own token, and GitHub does not start CI for such a pull request. The same CI workflow therefore runs against this branch inside the update run: $RUN_URL
+
+          It builds the image with the new version, starts it, and runs the smoke test and the browser check. The result is added below as a comment. To see CI as a check on this pull request as well, close it and open it again.
+
+          ### What to do
+
+          Read the release notes, wait for the comment, then merge or close. Merging into $BASE starts the usual pipeline. Closing declines this version: it is not proposed again, the next release is.
+          EOF
+
+          if ! url=$(gh pr create --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-file "$RUNNER_TEMP/body.md"); then
+            echo "::error::Could not open the pull request. If GitHub says that Actions is not permitted to create pull requests: Settings > Actions > General > Workflow permissions > Allow GitHub Actions to create and approve pull requests."
+            exit 1
+          fi
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+          echo "number=${url##*/}" >> "$GITHUB_OUTPUT"
+          echo "Opened $url"
+
+      # One pull request per component: an older bump of the same component
+      # that is still open has been overtaken.
+      - name: Close the pull request this one replaces
+        env:
+          NUMBER: ${{ steps.open.outputs.number }}
+        run: |
+          gh pr list --state open --json number,headRefName |
+            jq -r --arg prefix "update/$COMPONENT-" --arg branch "$BRANCH" \
+              '.[] | select(.headRefName | startswith($prefix)) | select(.headRefName != $branch) | .number' |
+            while IFS= read -r old; do
+              gh pr close "$old" --delete-branch --comment "Replaced by #$NUMBER."
+            done
+
+  # The whole of ci.yml, on the branch that was just pushed: lint, unit tests,
+  # image build with the new version, smoke test, browser check.
+  checks:
+    name: Checks
+    needs: [find, propose]
+    permissions:
+      contents: read
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ needs.find.outputs.branch }}
+
+  report:
+    name: Report on the pull request
+    needs: [find, propose, checks]
+    if: always() && needs.propose.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      pull-requests: write   # one comment
+    steps:
+      # "Verified" needs two things: every stage of CI passed, and the image
+      # that was tested really contains the proposed version.
+      - name: Write the result on the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NUMBER: ${{ needs.propose.outputs.number }}
+          COMPONENT: ${{ needs.find.outputs.component }}
+          NEWEST: ${{ needs.find.outputs.newest }}
+          RESULT: ${{ needs.checks.result }}
+          WORDPRESS: ${{ needs.checks.outputs.wordpress }}
+          SQLITE: ${{ needs.checks.outputs.sqlite }}
+          WP_CLI: ${{ needs.checks.outputs.wp_cli }}
+          CHECKS: ${{ needs.checks.outputs.checks }}
+          PAGES: ${{ needs.checks.outputs.pages }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          case $COMPONENT in
+            wordpress) in_image=$WORDPRESS ;;
+            sqlite)    in_image=$SQLITE ;;
+            wp-cli)    in_image=$WP_CLI ;;
+          esac
+          if [ "$RESULT" = success ] && [ "$in_image" = "$NEWEST" ]; then
+            verdict="**Verified.** CI passed on this branch, and the image it built contains version $in_image."
+            status=0
+          elif [ "$RESULT" = success ]; then
+            verdict="**Not verified.** CI passed, but the image it built contains version ${in_image:-unknown}, not $NEWEST."
+            status=1
+          else
+            verdict="**Not verified.** CI on this branch ended with: $RESULT. Do not merge before looking at the run."
+            status=1
+          fi
+          {
+            echo "$verdict"
+            echo
+            echo "| In the tested image | |"
+            echo "|---|---|"
+            echo "| WordPress | ${WORDPRESS:--} |"
+            echo "| SQLite Database Integration | ${SQLITE:--} |"
+            echo "| WP-CLI | ${WP_CLI:--} |"
+            echo "| Smoke test | ${CHECKS:--} checks passed |"
+            echo "| Browser check | ${PAGES:--} pages opened in headless Chrome without a blocked resource, console error or failed request |"
+            echo
+            echo "Run: $RUN_URL"
+          } > "$RUNNER_TEMP/comment.md"
+          gh pr comment "$NUMBER" --body-file "$RUNNER_TEMP/comment.md"
+          exit $status
+
+  summary:
+    name: Summary
+    if: always()
+    needs: [find, propose, checks, report]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}   # reads nothing, writes only the run summary
+    steps:
+      - name: Write the run summary
+        env:
+          FIND: ${{ needs.find.result }}
+          TITLE: ${{ needs.find.outputs.title }}
+          PROPOSE: ${{ needs.propose.result }}
+          URL: ${{ needs.propose.outputs.url }}
+          CHECKS: ${{ needs.checks.result }}
+          REPORT: ${{ needs.report.result }}
+          DRY_RUN: ${{ inputs.dry-run }}
+        run: |
+          {
+            echo "## Result"
+            echo
+            if [ "$FIND" != success ]; then
+              echo "**FAILED:** the versions could not be compared (see the first job)."
+            elif [ -z "$TITLE" ]; then
+              echo "Nothing to propose: every pinned version is the newest release, or has its pull request already."
+            elif [ "$DRY_RUN" = true ]; then
+              echo "Dry run. Would open: $TITLE."
+            elif [ "$PROPOSE" != success ]; then
+              echo "**FAILED:** could not open the pull request for: $TITLE."
+            elif [ "$CHECKS" = success ] && [ "$REPORT" = success ]; then
+              echo "$TITLE: $URL. CI passed on its branch; it waits for a person to merge it."
+            else
+              echo "$TITLE: $URL. **Not verified** (CI: $CHECKS). The pull request says so."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

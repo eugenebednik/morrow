@@ -1,0 +1,166 @@
+name: Deploy
+
+# From a commit on main to the live site:
+#
+#   Checks (all of ci.yml) ──> Deploy to Fly.io ──> Check the live site ──> Summary
+#
+# It runs
+#  - on every push to main, but ONLY when the repository variable
+#    FLY_DEPLOY_ENABLED is exactly 'true' (so the repository can exist before
+#    the Fly.io app does: without the variable a push deploys nothing);
+#  - by hand: Actions -> Deploy -> "Run workflow", on main.
+#
+# It needs one repository secret, FLY_API_TOKEN: a Fly.io deploy token that is
+# limited to this app. Nothing else here is secret; the app name and the public
+# address are read from fly.toml.
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+# The deployment authenticates to Fly.io with its own token and needs nothing
+# from GitHub beyond reading the code.
+permissions:
+  contents: read
+
+# One deployment at a time. A second one waits; a running one is never
+# cancelled half-way.
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  checks:
+    name: Checks
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.FLY_DEPLOY_ENABLED == 'true')
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    name: Deploy to Fly.io
+    needs: checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      app: ${{ steps.target.outputs.app }}
+      site_url: ${{ steps.target.outputs.site_url }}
+      origin_url: ${{ steps.target.outputs.origin_url }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      # fly.toml is the one place that names the app and its public address.
+      - name: Read the app and its address from fly.toml
+        id: target
+        run: |
+          app=$(sed -n 's/^app *= *"\([^"]*\)".*/\1/p' fly.toml)
+          site_url=$(sed -n 's/^ *SITE_URL *= *"\([^"]*\)".*/\1/p' fly.toml)
+          if [ -z "$app" ] || [ -z "$site_url" ]; then
+            echo "::error::fly.toml must name the app and [env] SITE_URL."
+            exit 1
+          fi
+          {
+            echo "app=$app"
+            echo "site_url=$site_url"
+            echo "origin_url=https://$app.fly.dev"
+          } | tee -a "$GITHUB_OUTPUT"
+
+      - name: Install flyctl
+        uses: superfly/flyctl-actions/setup-flyctl@1
+
+      # --remote-only: Fly.io's builder builds the image from this commit.
+      # --ha=false: never a second machine. The SQLite database lives on one
+      # volume, so the app runs on exactly one machine.
+      # flyctl waits for the new machine's health check before it returns.
+      - name: Deploy to Fly.io
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+        run: |
+          if [ -z "$FLY_API_TOKEN" ]; then
+            echo "::error::The repository secret FLY_API_TOKEN is not set (a Fly.io deploy token for this app)."
+            exit 1
+          fi
+          flyctl deploy --remote-only --ha=false
+
+  verify:
+    name: Check the live site
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      checks: ${{ steps.count.outputs.checks }}
+      timing: ${{ steps.count.outputs.timing }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      # From the outside, without any secret: the site answers and is the
+      # Morrow site, the security headers are there, plain HTTP is redirected,
+      # and wp-login.php, wp-admin and the REST API are closed, both through
+      # the CDN and on the Fly.io address behind it.
+      - name: Check the live site
+        env:
+          SITE_URL: ${{ needs.deploy.outputs.site_url }}
+          ORIGIN_URL: ${{ needs.deploy.outputs.origin_url }}
+        run: bin/check-live.sh "$SITE_URL" "$ORIGIN_URL" | tee "$RUNNER_TEMP/live.txt"
+
+      - name: Count the checks
+        id: count
+        if: always()
+        run: |
+          checks=$(grep -oE '^All [0-9]+ checks passed' "$RUNNER_TEMP/live.txt" 2>/dev/null | grep -oE '[0-9]+' || true)
+          timing=$(grep -E '^info  time to first byte' "$RUNNER_TEMP/live.txt" 2>/dev/null | sed 's/^info  //' || true)
+          echo "checks=$checks" >> "$GITHUB_OUTPUT"
+          echo "timing=$timing" >> "$GITHUB_OUTPUT"
+
+  summary:
+    name: Summary
+    if: always()
+    needs: [checks, deploy, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}   # reads nothing, writes only the run summary
+    steps:
+      - name: Write the run summary
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          DEPLOY: ${{ needs.deploy.result }}
+          VERIFY: ${{ needs.verify.result }}
+          APP: ${{ needs.deploy.outputs.app }}
+          SITE_URL: ${{ needs.deploy.outputs.site_url }}
+          LIVE_CHECKS: ${{ needs.verify.outputs.checks }}
+          TIMING: ${{ needs.verify.outputs.timing }}
+        run: |
+          result() {
+            case $1 in
+              success) echo "passed" ;;
+              failure) echo "**FAILED**" ;;
+              skipped) echo "not run" ;;
+              *)       echo "$1" ;;
+            esac
+          }
+          {
+            if [ "$CHECKS" = skipped ]; then
+              echo "## Nothing was deployed"
+              echo
+              echo "Deployments run from \`main\`, and on a push only when the repository variable \`FLY_DEPLOY_ENABLED\` is \`true\`. This run was on \`$GITHUB_REF_NAME\` (\`$GITHUB_EVENT_NAME\`)."
+              exit 0
+            fi
+            if [ "$VERIFY" = success ]; then
+              echo "## Deployed \`${GITHUB_SHA::7}\` to $SITE_URL"
+            elif [ "$DEPLOY" = success ]; then
+              echo "## \`${GITHUB_SHA::7}\` is deployed to $SITE_URL, but the check of the live site failed"
+            else
+              echo "## \`${GITHUB_SHA::7}\` was not deployed"
+            fi
+            echo
+            echo "| Stage | Result | Details |"
+            echo "|---|---|---|"
+            echo "| Checks | $(result "$CHECKS") | every stage of the CI workflow (its own table is in this run) |"
+            echo "| Deploy to Fly.io | $(result "$DEPLOY") | app \`${APP:--}\`, image built by Fly.io from this commit, one machine |"
+            echo "| Check the live site | $(result "$VERIFY") | ${LIVE_CHECKS:--} checks from the outside${TIMING:+; $TIMING} |"
+          } >> "$GITHUB_STEP_SUMMARY"

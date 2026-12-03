@@ -1,0 +1,43 @@
+// The stop editor: the diagram, with fields where the text will be.
+.wp-block-morrow-journey {
+	// Buttons take the page's text color, so they show on a dark or a light page.
+	--wp-components-color-accent: currentcolor;
+
+	.morrow-journey__tools .components-button:not(.is-destructive) {
+		color: inherit;
+	}
+
+	.morrow-journey__stop {
+		align-items: center;
+	}
+
+	.morrow-journey__times .components-base-control {
+		inline-size: 100%;
+	}
+
+	.morrow-journey__place {
+		flex-wrap: nowrap;
+		align-items: center;
+	}
+
+	.morrow-journey__station.components-base-control {
+		flex: 1;
+		font-size: inherit;
+		font-stretch: 100%;
+		font-weight: 400;
+	}
+
+	.morrow-journey__tools {
+		display: flex;
+		flex-shrink: 0;
+	}
+
+	.morrow-journey__add {
+		margin-block-start: 0.75rem;
+		padding-inline-start: calc(var(--times) + var(--mark) + 1.5rem);
+	}
+
+	.components-notice {
+		margin: 0 0 1rem;
+	}
+}

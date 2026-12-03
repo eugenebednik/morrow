@@ -1,0 +1,322 @@
+/*
+Theme Name: Morrow
+Theme URI: https://github.com/eugenebednik/morrow
+Author: Eugene Bednik
+Author URI: https://eugenebednik.com
+Description: A block theme for Morrow, a fictional night-train operator. Built to show what the WordPress block editor can do: full-site editing, section styles, patterns, a style variation and custom blocks.
+Requires at least: 6.8
+Requires PHP: 8.1
+Version: 0.1.0
+License: GPL-2.0-or-later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+Text Domain: morrow
+Update URI: false
+*/
+
+/*
+ * Colors, sizes and spacing live in theme.json. This file holds only what
+ * theme.json cannot say: the width axis of the typeface, a few layouts, and
+ * the fallback font metrics. It is small enough that WordPress prints it
+ * inline, so it costs no request.
+ */
+
+/*
+ * Stand-ins shown until the webfont arrives. Each is Arial scaled to the width
+ * and line box of Archivo at the weight and width it replaces, so the text
+ * does not move when the font swaps in.
+ */
+@font-face {
+	font-family: "Archivo Fallback";
+	src: local("Arial"), local("ArialMT"), local("Arimo"), local("Liberation Sans"), local("Helvetica Neue"), local("Roboto");
+	font-weight: 100 549;
+	size-adjust: 98.3%;
+	ascent-override: 89.3%;
+	descent-override: 21.4%;
+	line-gap-override: 0%;
+}
+
+@font-face {
+	font-family: "Archivo Fallback";
+	src: local("Arial Bold"), local("Arial-BoldMT"), local("Arimo Bold"), local("Liberation Sans Bold"), local("Helvetica Neue Bold"), local("Roboto Bold");
+	font-weight: 550 900;
+	size-adjust: 115.7%;
+	ascent-override: 75.9%;
+	descent-override: 18.2%;
+	line-gap-override: 0%;
+}
+
+/* A dark page: form controls and scrollbars follow. The light variation sets this back. */
+:root {
+	color-scheme: dark;
+
+	/* Thin rules are quieter than the text they part. */
+	--morrow-rule: color-mix(in srgb, currentcolor 32%, transparent);
+}
+
+/* One family, three widths: wide for places, condensed for times, regular for prose. */
+body {
+	font-stretch: 100%;
+	font-synthesis: none;
+	-webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+	font-stretch: 112%;
+	text-wrap: balance;
+}
+
+h1 {
+	font-stretch: 118%;
+}
+
+.is-style-timetable,
+.morrow-route-row__train,
+.morrow-route-row__times,
+.morrow-route-row__duration,
+.morrow-route-row__fare,
+.morrow-facts {
+	font-stretch: 68%;
+	font-variant-numeric: tabular-nums;
+	font-weight: 700;
+	letter-spacing: 0.01em;
+}
+
+::selection {
+	background: var(--wp--preset--color--sky);
+	color: var(--wp--preset--color--ink);
+}
+
+:where(a, button, summary):focus-visible {
+	outline: 0.1875rem solid currentcolor;
+	outline-offset: 0.1875rem;
+}
+
+/* Sections meet edge to edge: no gap between header, main and footer, or between full-width bands. */
+.wp-site-blocks > * + *,
+.wp-block-post-content > .alignfull + .alignfull,
+main > .alignfull + .alignfull,
+main > .wp-block-post-content {
+	margin-block-start: 0;
+}
+
+/* The same in the editor, which wraps the page differently. */
+.is-root-container > .wp-block-template-part + *,
+.is-root-container > * + .wp-block-template-part,
+.is-root-container > .alignfull + .alignfull {
+	margin-block-start: 0;
+}
+
+/* Header ------------------------------------------------------------- */
+
+.wp-block-site-title {
+	font-stretch: 125%;
+	text-transform: uppercase;
+}
+
+/* The mark: a sun half risen over the line. */
+.wp-block-site-title a::before {
+	content: "";
+	display: inline-block;
+	inline-size: 0.95em;
+	block-size: 0.475em;
+	margin-inline-end: 0.4em;
+	border-radius: 1em 1em 0 0;
+	border-block-end: 0.12em solid transparent;
+	background: currentcolor;
+	background-clip: padding-box;
+	box-shadow: 0 0.12em 0 currentcolor;
+}
+
+.morrow-notice p {
+	margin: 0;
+}
+
+/* Hero --------------------------------------------------------------- */
+
+/*
+ * A readable measure inside a wide section. The layout centers anything
+ * narrower than the section, so the start margin is set to where the wide
+ * blocks beside it begin.
+ */
+p.morrow-lede {
+	max-inline-size: 38rem;
+	margin-inline: max(0px, calc((100% - 80rem) / 2)) auto !important;
+}
+
+/* Route rows: a timetable, not cards ---------------------------------- */
+
+.morrow-route-list .wp-block-post-template {
+	display: block;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+	border-block-start: 0.25rem solid currentcolor;
+}
+
+.morrow-route-row {
+	display: grid;
+	grid-template-columns: 5.5rem minmax(0, 1fr) 9.5rem 7.5rem 6rem;
+	align-items: baseline;
+	gap: 0 1.5rem;
+	padding-block: 0.9rem;
+	border-block-end: 1px solid var(--morrow-rule);
+}
+
+.morrow-route-row > * {
+	margin: 0;
+}
+
+.morrow-route-row .wp-block-post-title {
+	font-size: var(--wp--preset--font-size--large);
+	font-stretch: 100%;
+	letter-spacing: 0;
+	line-height: 1.2;
+}
+
+.morrow-route-row__duration {
+	font-weight: 400;
+}
+
+.morrow-route-row__fare {
+	text-align: end;
+}
+
+@media (max-width: 48rem) {
+	.morrow-route-row {
+		grid-template-columns: 4.5rem minmax(0, 1fr) auto;
+	}
+
+	.morrow-route-row .wp-block-post-title {
+		grid-column: 2 / -1;
+	}
+
+	.morrow-route-row__times {
+		grid-column: 2;
+	}
+
+	.morrow-route-row__duration {
+		display: none;
+	}
+}
+
+/* A route's page: its facts, set as one timetable line ----------------- */
+
+.morrow-facts {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 2rem;
+	font-size: var(--wp--preset--font-size--large);
+}
+
+/* Two classes, so the editor's own spacing between blocks does not win. */
+.wp-block-group.morrow-facts > * {
+	margin: 0;
+}
+
+.morrow-facts > :empty {
+	display: none;
+}
+
+/* Cabins: three columns parted by rules ------------------------------- */
+
+.morrow-cabins > .wp-block-column {
+	display: flex;
+	flex-direction: column;
+	padding-block-start: 1.25rem;
+	border-block-start: 0.25rem solid currentcolor;
+}
+
+/* The list takes up the slack, so the three prices sit on one line. */
+.morrow-cabins .wp-block-list {
+	flex: 1;
+}
+
+.morrow-cabins .morrow-price {
+	font-stretch: 68%;
+	font-size: var(--wp--preset--font-size--xx-large);
+	font-weight: 800;
+	line-height: 1;
+}
+
+/* Journal ------------------------------------------------------------- */
+
+.morrow-journal .wp-block-post-date {
+	font-stretch: 68%;
+	font-weight: 700;
+}
+
+/* Photographs --------------------------------------------------------- */
+
+/* The color a picture's place has until the picture arrives. */
+.wp-block-post-featured-image {
+	background: var(--wp--preset--color--navy);
+}
+
+.morrow-journal .wp-block-post-featured-image {
+	margin-block-end: 1.25rem;
+}
+
+/* The band under the heading of a route or a page. */
+.wp-block-post-featured-image.morrow-arrival {
+	margin-block: 0;
+}
+
+/* A full-width cover keeps the page's side padding, as a full-width group
+   does. WordPress drops it for a cover inside the content of a page. */
+.wp-block-cover.alignfull {
+	padding-inline: var(--wp--style--root--padding-left) var(--wp--style--root--padding-right);
+}
+
+@media (max-width: 40rem) {
+
+	/* 21 to 9 is a sliver on a phone. The block sets its ratio on the image. */
+	.wp-block-post-featured-image.morrow-arrival img {
+		aspect-ratio: 16 / 9 !important;
+	}
+}
+
+/* Questions and answers ----------------------------------------------- */
+
+.wp-block-details {
+	padding-block: 1rem;
+	border-block-end: 1px solid var(--morrow-rule);
+}
+
+.wp-block-details summary {
+	font-size: var(--wp--preset--font-size--large);
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.wp-block-details > :not(summary) {
+	max-inline-size: 40rem;
+}
+
+/* A rule takes the color of the text around it; browsers make it gray. */
+.wp-block-separator {
+	color: inherit;
+}
+
+/* Tables read as timetables ------------------------------------------- */
+
+.wp-block-table td,
+.wp-block-table th {
+	padding: 0.6rem 0.75rem 0.6rem 0;
+	border: 0;
+	border-block-end: 1px solid var(--morrow-rule);
+	text-align: start;
+}
+
+.wp-block-table thead {
+	border-block-end: 0.25rem solid currentcolor;
+}
+
+/* Footer -------------------------------------------------------------- */
+
+.morrow-footer .wp-block-list {
+	padding: 0;
+	list-style: none;
+}

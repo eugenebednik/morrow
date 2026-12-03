@@ -1,0 +1,26 @@
+#!/bin/sh
+# WP-CLI for this image. Installed as /usr/local/bin/wp.
+#
+#   wp user update eugene --prompt=user_pass
+#
+# Always runs as the web user (never root: files it creates on the volume must
+# stay writable for php-fpm) and always against /var/www/html, from any directory.
+set -eu
+. /usr/local/lib/morrow/lib.sh
+
+# A shell opened with `fly ssh console` may not carry the app's environment.
+# The entrypoint records the address it validated; fall back to that.
+if [ -z "${SITE_URL:-}" ] && [ -r "$RUN_DIR/site_url" ]; then
+    SITE_URL=$(cat "$RUN_DIR/site_url")
+fi
+export SITE_URL="${SITE_URL:-}"
+
+# PHP has no use for the gate secret.
+unset ORIGIN_AUTH_SECRET
+
+export HOME=/home/$APP_USER
+# exec: WP-CLI replaces this shell, so a signal sent to "wp" reaches PHP itself.
+if [ "$(id -u)" = 0 ]; then
+    exec su-exec "$APP_USER:$APP_USER" php /usr/local/lib/wp-cli.phar --path="$WEB_ROOT" "$@"
+fi
+exec php /usr/local/lib/wp-cli.phar --path="$WEB_ROOT" "$@"

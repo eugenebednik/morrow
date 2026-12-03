@@ -1,0 +1,46 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "morrow/departure-board",
+	"title": "Departure board",
+	"category": "morrow",
+	"icon": "clock",
+	"description": "A split-flap station board. It lists the trains that call at a station, read from the routes, and visitors can switch station and flip between departures and arrivals.",
+	"keywords": [ "timetable", "trains", "schedule", "arrivals" ],
+	"textdomain": "morrow-blocks",
+	"attributes": {
+		"station": {
+			"type": "string",
+			"default": ""
+		},
+		"stations": {
+			"type": "array",
+			"items": {
+				"type": "string"
+			},
+			"default": []
+		},
+		"mode": {
+			"type": "string",
+			"enum": [ "dep", "arr" ],
+			"default": "dep"
+		},
+		"rows": {
+			"type": "number",
+			"default": 6
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide", "full" ],
+		"interactivity": true,
+		"spacing": {
+			"margin": true
+		}
+	},
+	"editorScript": "file:./index.js",
+	"editorStyle": "file:./index.css",
+	"style": "file:./style-index.css",
+	"viewScriptModule": "file:./view.js",
+	"render": "file:./render.php"
+}

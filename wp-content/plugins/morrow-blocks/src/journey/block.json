@@ -1,0 +1,25 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "morrow/journey",
+	"title": "Journey",
+	"category": "morrow",
+	"icon": "location-alt",
+	"description": "The stops of a route as a line diagram. On a route it is also where the stops are entered: its times feed the route's facts and every departure board.",
+	"keywords": [ "stops", "timeline", "route" ],
+	"textdomain": "morrow-blocks",
+	"usesContext": [ "postId", "postType" ],
+	"attributes": {},
+	"supports": {
+		"html": false,
+		"multiple": false,
+		"align": [ "wide" ],
+		"spacing": {
+			"margin": true
+		}
+	},
+	"editorScript": "file:./index.js",
+	"editorStyle": "file:./index.css",
+	"style": "file:./style-index.css",
+	"render": "file:./render.php"
+}

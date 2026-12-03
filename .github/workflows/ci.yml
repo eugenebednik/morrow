@@ -1,0 +1,390 @@
+name: CI
+
+# Every push and every pull request goes through these stages:
+#
+#   Lint blocks ───────┐
+#   Build blocks ──────┤
+#   PHP syntax check ──┼──> Build image ──> Smoke test the container ──> Summary
+#   PHP unit tests ────┘
+#
+# The four checks on the left run side by side. Only when all of them pass is
+# the production image built, and that same image (handed over as an artifact,
+# not rebuilt) is then started and tested from the outside.
+#
+# deploy.yml calls this workflow (workflow_call), so nothing reaches Fly.io
+# before every stage here has passed. update-check.yml calls it too, with the
+# branch of a version bump as "ref": a pull request opened by a workflow does
+# not start this one by itself.
+on:
+  push:
+  pull_request:
+  workflow_call:
+    inputs:
+      ref:
+        description: Branch, tag or commit to test. Empty means the commit the caller runs on.
+        type: string
+        default: ''
+    # What was really built and tested, for the caller to quote.
+    outputs:
+      wordpress:
+        description: WordPress version found in the built image
+        value: ${{ jobs.image.outputs.wordpress }}
+      sqlite:
+        description: SQLite Database Integration version found in the built image
+        value: ${{ jobs.image.outputs.sqlite }}
+      wp_cli:
+        description: WP-CLI version found in the built image
+        value: ${{ jobs.image.outputs.wp_cli }}
+      checks:
+        description: Number of smoke-test checks that passed
+        value: ${{ jobs.smoke.outputs.checks }}
+      pages:
+        description: Number of pages opened in the browser check
+        value: ${{ jobs.smoke.outputs.pages }}
+
+# Nothing here writes to the repository.
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash   # with -o pipefail: a failing command in a pipe fails the step
+
+jobs:
+  lint:
+    name: Lint blocks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: wp-content/plugins/morrow-blocks
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}   # empty on a push or pull request: the commit that started the run
+
+      # The Node line of the image's build stage (FROM node:24-slim in the Dockerfile).
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: wp-content/plugins/morrow-blocks/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint JavaScript (ESLint)
+        run: npm run lint:js
+
+      - name: Lint styles (Stylelint)
+        run: npm run lint:css
+
+  build-blocks:
+    name: Build blocks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: wp-content/plugins/morrow-blocks
+    outputs:
+      blocks: ${{ steps.count.outputs.blocks }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}   # empty on a push or pull request: the commit that started the run
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: wp-content/plugins/morrow-blocks/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build the blocks (webpack)
+        run: npm run build
+
+      # Every block in src/ must come out of the build with its block.json.
+      - name: Check that every block was built
+        id: count
+        run: |
+          blocks=0
+          for source in src/*/block.json; do
+            built="build/${source#src/}"
+            if [ ! -f "$built" ]; then
+              echo "::error::$source was not built ($built is missing)"
+              exit 1
+            fi
+            blocks=$((blocks + 1))
+          done
+          echo "blocks=$blocks" >> "$GITHUB_OUTPUT"
+          echo "$blocks blocks built."
+
+  php-syntax:
+    name: PHP syntax check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    outputs:
+      files: ${{ steps.lint.outputs.files }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}   # empty on a push or pull request: the commit that started the run
+
+      # The PHP version of the image (Alpine's php84 packages).
+      - name: Set up PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      # The theme, the plugin, the seed and the container's own PHP files.
+      # Prints only the files that fail.
+      - name: Check the syntax of every PHP file
+        id: lint
+        run: |
+          status=0
+          files=0
+          while IFS= read -r -d '' file; do
+            files=$((files + 1))
+            out=$(php -l "$file" 2>&1) || { echo "$out"; status=1; }
+          done < <(find wp-content/themes wp-content/plugins seed docker -name '*.php' \
+                     -not -path '*/vendor/*' -not -path '*/node_modules/*' -print0)
+          echo "files=$files" >> "$GITHUB_OUTPUT"
+          echo "$files PHP files checked."
+          exit $status
+
+  php-tests:
+    name: PHP unit tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+        working-directory: wp-content/plugins/morrow-blocks
+    outputs:
+      tests: ${{ steps.count.outputs.tests }}
+      assertions: ${{ steps.count.outputs.assertions }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}   # empty on a push or pull request: the commit that started the run
+
+      - name: Set up PHP 8.4
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          coverage: none
+          tools: composer:v2
+
+      - name: Install the test tools (Composer)
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Run PHPUnit
+        run: vendor/bin/phpunit --log-junit "$RUNNER_TEMP/phpunit.xml"
+
+      - name: Count the tests
+        id: count
+        if: always()
+        run: |
+          [ -f "$RUNNER_TEMP/phpunit.xml" ] || exit 0
+          # shellcheck disable=SC2016  # the $ below belongs to PHP, not to the shell
+          php -r '$suite = simplexml_load_file( $argv[1] )->testsuite;
+                  printf( "tests=%d\nassertions=%d\n", $suite["tests"], $suite["assertions"] );' \
+            "$RUNNER_TEMP/phpunit.xml" >> "$GITHUB_OUTPUT"
+
+  image:
+    name: Build image
+    needs: [lint, build-blocks, php-syntax, php-tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      size_mb: ${{ steps.facts.outputs.size_mb }}
+      archive_mb: ${{ steps.save.outputs.archive_mb }}
+      wordpress: ${{ steps.facts.outputs.wordpress }}
+      sqlite: ${{ steps.facts.outputs.sqlite }}
+      wp_cli: ${{ steps.facts.outputs.wp_cli }}
+      php: ${{ steps.facts.outputs.php }}
+      nginx: ${{ steps.facts.outputs.nginx }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}   # empty on a push or pull request: the commit that started the run
+
+      # The same build Fly.io runs on a deployment: the plugin is built, WordPress
+      # is downloaded and its checksums verified, the site is installed and the
+      # seed is run into SQLite.
+      - name: Build the image
+        run: docker build -t morrow:ci .
+
+      - name: Read its size and versions
+        id: facts
+        run: |
+          size=$(docker image inspect morrow:ci --format '{{.Size}}')
+          echo "size_mb=$((size / 1000000))" >> "$GITHUB_OUTPUT"
+          docker run --rm --entrypoint sh morrow:ci -c '
+            echo "wordpress=$(wp core version)"
+            echo "sqlite=$(sed -n "s/^ \* Version: *//p" wp-content/plugins/sqlite-database-integration/load.php)"
+            echo "wp_cli=$(wp cli version | sed "s/^WP-CLI //")"
+            echo "php=$(php -r "echo PHP_VERSION;")"
+            echo "nginx=$(nginx -v 2>&1 | sed "s|.*/||")"
+          ' | tee -a "$GITHUB_OUTPUT"
+
+      # The next job tests this very image instead of building a second one.
+      - name: Save the image
+        id: save
+        run: |
+          docker save morrow:ci | gzip > "$RUNNER_TEMP/morrow-image.tar.gz"
+          bytes=$(stat -c %s "$RUNNER_TEMP/morrow-image.tar.gz")
+          echo "archive_mb=$((bytes / 1000000))" >> "$GITHUB_OUTPUT"
+
+      - name: Hand the image to the smoke test
+        uses: actions/upload-artifact@v7
+        with:
+          name: morrow-image
+          path: ${{ runner.temp }}/morrow-image.tar.gz
+          retention-days: 1
+          compression-level: 0   # it is gzip already
+          if-no-files-found: error
+
+  smoke:
+    name: Smoke test the container
+    needs: image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      checks: ${{ steps.count.outputs.checks }}
+      pages: ${{ steps.count.outputs.pages }}
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}   # empty on a push or pull request: the commit that started the run
+
+      - name: Fetch the image built in the previous job
+        uses: actions/download-artifact@v8
+        with:
+          name: morrow-image
+          path: ${{ runner.temp }}
+
+      - name: Load the image
+        run: docker load < "$RUNNER_TEMP/morrow-image.tar.gz"
+
+      # As on Fly.io: /data is a volume, and wp-admin is behind the gate
+      # (here with a throwaway secret that exists only in this job).
+      - name: Start the container
+        run: |
+          docker volume create morrow-ci-data
+          docker run -d --name morrow-ci -p 8090:8080 \
+            -e SITE_URL=http://localhost:8090 \
+            -e ORIGIN_AUTH_SECRET=test-secret \
+            -v morrow-ci-data:/data \
+            morrow:ci
+
+      # Headers, the page cache, the admin gate, blocked paths, HTTP methods,
+      # the cache purge after a save, a restart that keeps the data, a scheduled
+      # post that publishes itself, the login rate limit. Every check is one
+      # line in the log.
+      - name: Smoke test the container
+        run: bin/smoke-test.sh http://localhost:8090 morrow-ci | tee "$RUNNER_TEMP/smoke.txt"
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      # Headless Chrome opens every public page and fails on a blocked resource
+      # (Content-Security-Policy), a console error or a failed request. The
+      # list of pages comes from WordPress, so new content is covered without
+      # editing this file.
+      - name: Load every public page in a real browser
+        env:
+          # Chrome's own sandbox needs user namespaces the runner does not
+          # allow; the pages are ours.
+          CHROME_ARGS: --no-sandbox
+        run: |
+          docker exec morrow-ci wp eval-file /usr/local/lib/morrow/list-urls.php > "$RUNNER_TEMP/urls.txt"
+          xargs node bin/browser-check.mjs --settle 500 < "$RUNNER_TEMP/urls.txt" | tee "$RUNNER_TEMP/browser.txt"
+
+      - name: Check the container log for PHP errors
+        run: |
+          if docker logs morrow-ci 2>&1 | grep -E 'PHP (Warning|Notice|Deprecated|Fatal error|Parse error)|FastCGI sent in stderr'; then
+            echo "::error::PHP reported errors while the tests ran (the lines above)."
+            exit 1
+          fi
+          echo "No PHP errors in the container log."
+
+      - name: Count the checks
+        id: count
+        if: always()
+        run: |
+          checks=$(grep -oE '^All [0-9]+ checks passed' "$RUNNER_TEMP/smoke.txt" 2>/dev/null | grep -oE '[0-9]+' || true)
+          pages=$(grep -cE '^https?://' "$RUNNER_TEMP/browser.txt" 2>/dev/null || true)
+          echo "checks=$checks" >> "$GITHUB_OUTPUT"
+          echo "pages=$pages" >> "$GITHUB_OUTPUT"
+
+      - name: Show the container log
+        if: always()
+        run: docker logs morrow-ci 2>&1 | tail -n 200
+
+  summary:
+    name: Summary
+    if: always()
+    needs: [lint, build-blocks, php-syntax, php-tests, image, smoke]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}   # reads nothing, writes only the run summary
+    steps:
+      - name: Write the run summary
+        env:
+          LINT: ${{ needs.lint.result }}
+          BUILD_BLOCKS: ${{ needs.build-blocks.result }}
+          PHP_SYNTAX: ${{ needs.php-syntax.result }}
+          PHP_TESTS: ${{ needs.php-tests.result }}
+          IMAGE: ${{ needs.image.result }}
+          SMOKE: ${{ needs.smoke.result }}
+          BLOCKS: ${{ needs.build-blocks.outputs.blocks }}
+          FILES: ${{ needs.php-syntax.outputs.files }}
+          TESTS: ${{ needs.php-tests.outputs.tests }}
+          ASSERTIONS: ${{ needs.php-tests.outputs.assertions }}
+          SIZE_MB: ${{ needs.image.outputs.size_mb }}
+          ARCHIVE_MB: ${{ needs.image.outputs.archive_mb }}
+          WORDPRESS: ${{ needs.image.outputs.wordpress }}
+          SQLITE: ${{ needs.image.outputs.sqlite }}
+          WP_CLI: ${{ needs.image.outputs.wp_cli }}
+          PHP: ${{ needs.image.outputs.php }}
+          NGINX: ${{ needs.image.outputs.nginx }}
+          CHECKS: ${{ needs.smoke.outputs.checks }}
+          PAGES: ${{ needs.smoke.outputs.pages }}
+          REF: ${{ inputs.ref }}
+        run: |
+          result() {
+            case $1 in
+              success) echo "passed" ;;
+              failure) echo "**FAILED**" ;;
+              skipped) echo "not run" ;;
+              *)       echo "$1" ;;
+            esac
+          }
+          {
+            echo "## CI for \`${REF:-${GITHUB_SHA::7}}\`"
+            echo
+            echo "| Stage | Result | What it covered |"
+            echo "|---|---|---|"
+            echo "| Lint blocks | $(result "$LINT") | ESLint and Stylelint over the block sources |"
+            echo "| Build blocks | $(result "$BUILD_BLOCKS") | ${BLOCKS:--} blocks built with webpack |"
+            echo "| PHP syntax check | $(result "$PHP_SYNTAX") | ${FILES:--} PHP files: theme, plugin, seed, container |"
+            echo "| PHP unit tests | $(result "$PHP_TESTS") | ${TESTS:--} tests, ${ASSERTIONS:--} assertions (PHPUnit, PHP 8.4) |"
+            echo "| Build image | $(result "$IMAGE") | ${SIZE_MB:--} MB (${ARCHIVE_MB:--} MB compressed): WordPress ${WORDPRESS:--}, SQLite plugin ${SQLITE:--}, WP-CLI ${WP_CLI:--}, PHP ${PHP:--}, nginx ${NGINX:--} |"
+            echo "| Smoke test the container | $(result "$SMOKE") | ${CHECKS:--} HTTP checks; ${PAGES:--} pages opened in headless Chrome and checked for CSP violations and console errors |"
+          } >> "$GITHUB_STEP_SUMMARY"

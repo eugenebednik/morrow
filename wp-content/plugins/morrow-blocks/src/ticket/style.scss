@@ -1,0 +1,92 @@
+/*
+ * The ticket: a main part and a stub, parted by a perforation with a notch
+ * punched out of the top and bottom edge.
+ */
+.wp-block-morrow-ticket {
+	--ticket: var(--wp--preset--color--sky, #8fb6ff);
+	--ticket-ink: var(--wp--preset--color--ink, #060b1f);
+	--notch: 0.75rem;
+	--stub: 16rem;
+
+	display: grid;
+	grid-template-columns: 1fr var(--stub);
+	color: var(--ticket-ink);
+	background: var(--ticket);
+	border-radius: 0.5rem;
+	// Two half circles cut from the edges, where the stub tears off.
+	mask:
+		radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+		radial-gradient(circle var(--notch) at calc(100% - var(--stub)) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+
+	&.is-style-night {
+		--ticket: var(--wp--preset--color--royal, #1c3bd4);
+		--ticket-ink: var(--wp--preset--color--paper, #f4f7ff);
+	}
+
+	.morrow-ticket__main,
+	.morrow-ticket__stub {
+		padding: clamp(1.25rem, 3vw, 2.25rem);
+	}
+
+	.morrow-ticket__stub {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		gap: 1rem;
+		border-inline-start: 0.1875rem dashed currentcolor;
+	}
+
+	.morrow-ticket__route {
+		margin: 0;
+		font-stretch: 112%;
+		font-weight: 800;
+		font-size: clamp(1.5rem, 1.1rem + 1.8vw, 2.5rem);
+		line-height: 1.05;
+		letter-spacing: -0.01em;
+		text-wrap: balance;
+	}
+
+	.morrow-ticket__detail {
+		margin: 0.75rem 0 0;
+		max-inline-size: 34rem;
+	}
+
+	.morrow-ticket__price {
+		margin: 0;
+		line-height: 1;
+	}
+
+	.morrow-ticket__fare-label {
+		font-size: 1rem;
+	}
+
+	.morrow-ticket__fare {
+		font-stretch: 68%;
+		font-variant-numeric: tabular-nums;
+		font-weight: 800;
+		font-size: 3rem;
+	}
+
+	.wp-block-button__link {
+		background: var(--ticket-ink);
+		color: var(--ticket);
+	}
+
+	&.is-style-night .wp-block-button__link {
+		background: var(--wp--preset--color--sky, #8fb6ff);
+		color: var(--wp--preset--color--ink, #060b1f);
+	}
+
+	// Stacked: the stub sits below, parted by the same dashed line.
+	@media (max-width: 42rem) {
+		grid-template-columns: 1fr;
+		mask: none;
+
+		.morrow-ticket__stub {
+			flex-direction: row;
+			align-items: center;
+			border-inline-start: 0;
+			border-block-start: 0.1875rem dashed currentcolor;
+		}
+	}
+}

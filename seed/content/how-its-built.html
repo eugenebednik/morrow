@@ -1,0 +1,119 @@
+<!-- wp:paragraph {"fontSize":"large"} -->
+<p class="has-large-font-size">Morrow is not a real railroad. This site is a demo project by Eugene Bednik: a block theme and a plugin of custom blocks, written to show how a site is put together with the WordPress block editor.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Everything you see is editable in the editor. There is no page builder and no PHP template: the header, the footer and every page layout are blocks. The source is <a href="{{source}}">on GitHub</a>.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">The theme</h2>
+<!-- /wp:heading -->
+
+<!-- wp:list -->
+<ul class="wp-block-list"><!-- wp:list-item -->
+<li><strong>Design tokens in one file.</strong> Colors, the type scale and spacing are set in <a href="{{source}}/blob/main/wp-content/themes/morrow/theme.json">theme.json</a>, so the editor offers the same choices the design uses and nothing else.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li><strong>Section styles.</strong> The royal blue, navy and near-black bands are 3 <a href="{{source}}/tree/main/wp-content/themes/morrow/styles/sections">style files</a> for the Group block. An editor changes a section's scheme with one click, and text and buttons inside follow.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li><strong>Patterns.</strong> Each section of the home page is a <a href="{{source}}/tree/main/wp-content/themes/morrow/patterns">pattern</a> that can be inserted on any page.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li><strong>A single typeface.</strong> Archivo, a variable font, in 3 widths: wide for places, condensed for times, regular for reading. The file is cut down to the characters the site uses.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li><strong>A second look.</strong> The site is dark by default. "Day service" is a style variation: the same site on a light page, chosen in the Site Editor.</li>
+<!-- /wp:list-item --></ul>
+<!-- /wp:list -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">The blocks</h2>
+<!-- /wp:heading -->
+
+<!-- wp:heading {"level":3} -->
+<h3 class="wp-block-heading">Departure board</h3>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>The board on the home page. The server prints a complete board, so it works without JavaScript and the page can be cached. A <a href="{{source}}/blob/main/wp-content/plugins/morrow-blocks/src/departure-board/view.js">small script</a> on the Interactivity API then keeps the clock, lets you switch station or flip to arrivals, and turns only the flaps whose letter changed.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:heading {"level":3} -->
+<h3 class="wp-block-heading">Journey</h3>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>The line of stops on every route page. In the editor it is also where the stops are typed in. They are saved on the route, not in the block, because the departure boards and the facts at the top of the page read the same data. See <a href="{{source}}/blob/main/wp-content/plugins/morrow-blocks/src/journey/edit.js">its editor</a>.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:heading {"level":3} -->
+<h3 class="wp-block-heading">Ticket</h3>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>A call to action shaped like a ticket. Its text is edited in place, and its button is the core Buttons block, so it keeps every control an editor already knows.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:heading {"level":3} -->
+<h3 class="wp-block-heading">Where I did not build a block</h3>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>The list of routes is the core Query Loop, registered as a variation. Each fact in a row (train, times, journey time, fare) is a plain paragraph bound to the route's data through a <a href="{{source}}/blob/main/wp-content/plugins/morrow-blocks/includes/bindings.php">block binding</a>. The totals are bound the same way: the button under the list counts the routes itself, so its number changes when a route is published. The cabins and the questions are patterns of core blocks.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">The data</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>A route is a post type with 4 fields: a train number, a fare, a distance and an ordered list of stops. Origin, destination, journey time and every station's board are worked out from the stops by <a href="{{source}}/blob/main/wp-content/plugins/morrow-blocks/includes/class-schedule.php">a single class</a> with its own unit tests. Change a time on a route and the boards change with it. Times are stored on the 24-hour clock and printed in the format set under Settings, so the same data reads 8:10 PM here and 20:10 on a site set to the 24-hour clock.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Speed</h2>
+<!-- /wp:heading -->
+
+<!-- wp:list -->
+<ul class="wp-block-list"><!-- wp:list-item -->
+<li>The home page first loads 5 requests and about 95 KB compressed, 56 KB of it the font. A route page, with its photograph, is 4 requests and about 190 KB.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>All styles are printed in the page. Each block's styles are sent only on pages that use the block.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>A single font file is loaded, and it is preloaded. Fallback metrics keep the text from moving when it arrives.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>JavaScript is sent only where the board is, as a module that does not block the page.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>Photographs are sent as WebP, in the width that fits the screen. Those further down a page load when they are scrolled to. The board, the ticket and the journey line are drawn in CSS.</li>
+<!-- /wp:list-item -->
+
+<!-- wp:list-item -->
+<li>Pages are served from a cache that is emptied when content changes.</li>
+<!-- /wp:list-item --></ul>
+<!-- /wp:list -->
+
+<!-- wp:heading -->
+<h2 class="wp-block-heading">Hosting</h2>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph -->
+<p>A single small container runs nginx, PHP and SQLite. It is built from the repository, so the theme, the plugin and this content are all in version control. The <a href="{{source}}/blob/main/Dockerfile">Dockerfile</a> and the server configuration are in the repository too.</p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph -->
+<p>Every change goes through a <a href="{{source}}/actions">pipeline on GitHub Actions</a>: the blocks are linted and built, the timetable tests run, the container is built and tested from the outside, and a real browser opens every page. Only a change that passes all of it is deployed.</p>
+<!-- /wp:paragraph -->

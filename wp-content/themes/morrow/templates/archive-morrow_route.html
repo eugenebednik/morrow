@@ -1,0 +1,41 @@
+<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+
+<!-- wp:group {"tagName":"main","layout":{"type":"default"}} -->
+<main class="wp-block-group"><!-- wp:group {"align":"full","className":"is-style-royal","style":{"spacing":{"padding":{"top":"var:preset|spacing|50","bottom":"var:preset|spacing|50"}}},"layout":{"type":"constrained","contentSize":"80rem"}} -->
+<div class="wp-block-group alignfull is-style-royal" style="padding-top:var(--wp--preset--spacing--50);padding-bottom:var(--wp--preset--spacing--50)"><!-- wp:heading {"level":1} -->
+<h1 class="wp-block-heading">Routes</h1>
+<!-- /wp:heading -->
+
+<!-- wp:paragraph {"className":"morrow-lede","fontSize":"large"} -->
+<p class="morrow-lede has-large-font-size">Every line runs in both directions, every night. Pick a train to see its stops and times.</p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:group -->
+
+<!-- wp:group {"align":"full","style":{"spacing":{"padding":{"top":"var:preset|spacing|60","bottom":"var:preset|spacing|60"}}},"layout":{"type":"constrained","contentSize":"80rem"}} -->
+<div class="wp-block-group alignfull" style="padding-top:var(--wp--preset--spacing--60);padding-bottom:var(--wp--preset--spacing--60)"><!-- wp:query {"queryId":0,"query":{"perPage":20,"pages":0,"offset":0,"postType":"morrow_route","order":"asc","orderBy":"title","inherit":true},"namespace":"morrow/route-list","className":"morrow-route-list"} -->
+<div class="wp-block-query morrow-route-list"><!-- wp:post-template -->
+<!-- wp:group {"className":"morrow-route-row","layout":{"type":"default"}} -->
+<div class="wp-block-group morrow-route-row"><!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"morrow/route","args":{"key":"train"}}}},"className":"morrow-route-row__train"} -->
+<p class="morrow-route-row__train"></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:post-title {"level":2,"isLink":true} /-->
+
+<!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"morrow/route","args":{"key":"times"}}}},"className":"morrow-route-row__times"} -->
+<p class="morrow-route-row__times"></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"morrow/route","args":{"key":"duration"}}}},"className":"morrow-route-row__duration"} -->
+<p class="morrow-route-row__duration"></p>
+<!-- /wp:paragraph -->
+
+<!-- wp:paragraph {"metadata":{"bindings":{"content":{"source":"morrow/route","args":{"key":"fare"}}}},"className":"morrow-route-row__fare"} -->
+<p class="morrow-route-row__fare"></p>
+<!-- /wp:paragraph --></div>
+<!-- /wp:group -->
+<!-- /wp:post-template --></div>
+<!-- /wp:query --></div>
+<!-- /wp:group --></main>
+<!-- /wp:group -->
+
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->

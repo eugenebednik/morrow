@@ -1,0 +1,11 @@
+# Template for /run/morrow/gate.conf. The entrypoint fills it in at every start
+# (docker/entrypoint.sh, step 6) and writes the result readable by root only.
+# The secret is in that file and in nginx's memory, nowhere else: not in the
+# image, not in a log, not in PHP's environment.
+#
+# $gate_open is 1 when the request's X-Origin-Auth header equals
+# ORIGIN_AUTH_SECRET. The default is 0; ADMIN_GATE=off makes it 1.
+map $http_x_origin_auth $gate_open {
+    default                     __GATE_DEFAULT__;
+    "__ORIGIN_AUTH_SECRET__"    1;
+}

@@ -1,0 +1,41 @@
+#!/bin/sh
+# reseed: reset the demo to the content that was built into the image.
+#
+#   DESTRUCTIVE. Replaces the database on the volume with the image's seed and
+#   empties wp-content/uploads before restoring the seed's media. Every post,
+#   page, template edit, setting and upload made since the first start is lost.
+#   There is no undo other than a Fly volume snapshot.
+#
+#   Kept: the salts, and the password of each user that also exists in the seed
+#   (so "eugene" can still log in; open sessions end).
+#
+# Usage, inside the running container (it is /usr/local/bin/reseed there):
+#   reseed --yes
+#   fly ssh console -C "reseed --yes"
+#   docker exec <container> reseed --yes
+set -eu
+if [ ! -r /usr/local/lib/morrow/lib.sh ]; then
+    echo "reseed runs inside the Morrow container: docker exec <container> reseed --yes" >&2
+    exit 2
+fi
+. /usr/local/lib/morrow/lib.sh
+
+if [ "${1:-}" != --yes ] || [ "$#" -ne 1 ]; then
+    awk 'NR > 1 && /^#/ { sub(/^# ?/, ""); print; next } NR > 1 { exit }' "$0"
+    exit 2
+fi
+
+# The entrypoint wrote the address it validated; a bare shell may not have it.
+if [ -z "${SITE_URL:-}" ] && [ -r "$RUN_DIR/site_url" ]; then
+    SITE_URL=$(cat "$RUN_DIR/site_url")
+fi
+[ -n "${SITE_URL:-}" ] || die "SITE_URL is not set and $RUN_DIR/site_url is missing: is the container running?"
+export SITE_URL
+
+log "reseed: replacing the database and uploads in $DATA_DIR with the image's seed"
+install_seed replace
+# The seed was built under the build address; point it at this site again.
+align_site_url
+# Pages cached from the old content must not outlive it.
+empty_page_cache
+log "reseed: done. Content is back to the seed; passwords were kept."

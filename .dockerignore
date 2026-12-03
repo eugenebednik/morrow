@@ -1,0 +1,22 @@
+# Allow-list: nothing reaches the build context unless it is named here.
+*
+
+!docker/
+!bin/reseed
+!seed/
+!wp-content/themes/morrow/
+!wp-content/plugins/morrow-blocks/
+
+# The image builds the plugin itself; a local build or install must not leak in.
+**/node_modules
+wp-content/plugins/morrow-blocks/build
+
+# The plugin's PHP tests and their tooling: for CI, not for the image.
+**/vendor
+**/.phpunit*
+wp-content/plugins/morrow-blocks/tests
+wp-content/plugins/morrow-blocks/composer.json
+wp-content/plugins/morrow-blocks/composer.lock
+wp-content/plugins/morrow-blocks/phpunit.xml.dist
+**/.DS_Store
+**/*.log

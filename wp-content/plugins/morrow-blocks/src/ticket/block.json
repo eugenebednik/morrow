@@ -1,0 +1,74 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "morrow/ticket",
+	"title": "Ticket",
+	"category": "morrow",
+	"icon": "tickets-alt",
+	"description": "A call to action shaped like a train ticket: a journey on the left, a fare and a button on the stub.",
+	"keywords": [ "call to action", "fare", "price" ],
+	"textdomain": "morrow-blocks",
+	"attributes": {
+		"route": {
+			"type": "rich-text",
+			"source": "rich-text",
+			"selector": ".morrow-ticket__route"
+		},
+		"detail": {
+			"type": "rich-text",
+			"source": "rich-text",
+			"selector": ".morrow-ticket__detail"
+		},
+		"fareLabel": {
+			"type": "rich-text",
+			"source": "rich-text",
+			"selector": ".morrow-ticket__fare-label"
+		},
+		"fare": {
+			"type": "rich-text",
+			"source": "rich-text",
+			"selector": ".morrow-ticket__fare"
+		}
+	},
+	"supports": {
+		"html": false,
+		"align": [ "wide" ],
+		"spacing": {
+			"margin": true
+		}
+	},
+	"styles": [
+		{
+			"name": "day",
+			"label": "Day",
+			"isDefault": true
+		},
+		{
+			"name": "night",
+			"label": "Night"
+		}
+	],
+	"example": {
+		"attributes": {
+			"route": "New York – Atlanta",
+			"detail": "One night, one seat, breakfast after Charlotte.",
+			"fareLabel": "from",
+			"fare": "$79"
+		},
+		"innerBlocks": [
+			{
+				"name": "core/buttons",
+				"innerBlocks": [
+					{
+						"name": "core/button",
+						"attributes": {
+							"text": "See the route"
+						}
+					}
+				]
+			}
+		]
+	},
+	"editorScript": "file:./index.js",
+	"style": "file:./style-index.css"
+}

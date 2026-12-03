@@ -1,0 +1,36 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/theme.json",
+	"version": 3,
+	"title": "Day service",
+	"settings": {
+		"color": {
+			"palette": [
+				{ "slug": "base", "name": "Page", "color": "#f4f7ff" },
+				{ "slug": "contrast", "name": "Text", "color": "#060b1f" },
+				{ "slug": "royal", "name": "Royal blue", "color": "#1c3bd4" },
+				{ "slug": "navy", "name": "Navy", "color": "#0f1b4d" },
+				{ "slug": "board", "name": "Board", "color": "#040714" },
+				{ "slug": "sky", "name": "Sky", "color": "#8fb6ff" },
+				{ "slug": "ink", "name": "Ink", "color": "#060b1f" },
+				{ "slug": "paper", "name": "Paper", "color": "#f4f7ff" }
+			]
+		}
+	},
+	"styles": {
+		"css": ":root { color-scheme: light; }",
+		"elements": {
+			"button": {
+				"color": {
+					"background": "var:preset|color|royal",
+					"text": "var:preset|color|paper"
+				},
+				":hover": {
+					"color": {
+						"background": "var:preset|color|navy",
+						"text": "var:preset|color|paper"
+					}
+				}
+			}
+		}
+	}
+}
