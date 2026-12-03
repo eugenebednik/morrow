@@ -85,12 +85,29 @@ const chrome = spawn(
 		'--no-first-run',
 		'--no-default-browser-check',
 		'--disable-extensions',
+		// A CI runner has no keyring and no GPU; without these Chrome can wait
+		// for one or the other before it opens the DevTools port.
+		'--password-store=basic',
+		'--disable-gpu',
 		'--window-size=1366,900',
 		...( process.env.CHROME_ARGS ?? '' ).split( /\s+/ ).filter( Boolean ),
 		'about:blank',
 	],
-	{ stdio: 'ignore' }
+	{ stdio: [ 'ignore', 'ignore', 'pipe' ] }
 );
+
+// Chrome's own messages are kept (the last 40 lines) and shown only when it
+// fails to start: otherwise "Chrome did not start" says nothing about why.
+const chromeSaid = [];
+let chromeExit = null;
+chrome.stderr.setEncoding( 'utf8' );
+chrome.stderr.on( 'data', ( text ) => {
+	chromeSaid.push( ...text.split( '\n' ).filter( Boolean ) );
+	chromeSaid.splice( 0, Math.max( 0, chromeSaid.length - 40 ) );
+} );
+chrome.on( 'exit', ( code, signal ) => {
+	chromeExit = signal ?? code;
+} );
 const cleanUp = () => {
 	chrome.kill();
 	try {
@@ -99,15 +116,24 @@ const cleanUp = () => {
 };
 process.on( 'exit', cleanUp );
 
+// Chrome writes the port to a file in its profile and also prints it; a cold
+// CI runner can take well over ten seconds to get there.
 let port;
-for ( let i = 0; i < 100 && ! port; i++ ) {
+for ( let i = 0; i < 450 && ! port && chromeExit === null; i++ ) {
 	await sleep( 100 );
 	try {
 		port = readFileSync( join( profile, 'DevToolsActivePort' ), 'utf8' ).split( '\n' )[ 0 ];
 	} catch {}
+	port = port || chromeSaid.join( '\n' ).match( /DevTools listening on ws:\/\/[^:]+:(\d+)\// )?.[ 1 ];
 }
 if ( ! port ) {
-	console.error( 'Chrome did not start.' );
+	console.error(
+		chromeExit === null
+			? 'Chrome did not open its DevTools port within 45 seconds.'
+			: `Chrome exited before it was ready (${ chromeExit }).`
+	);
+	console.error( `Path: ${ chromePath }` );
+	console.error( chromeSaid.length ? 'Its last messages:\n  ' + chromeSaid.join( '\n  ' ) : 'It printed nothing.' );
 	process.exit( 2 );
 }
 const { webSocketDebuggerUrl } = await ( await fetch( `http://127.0.0.1:${ port }/json/version` ) ).json();
