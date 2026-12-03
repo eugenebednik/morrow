@@ -94,6 +94,7 @@ jobs:
     outputs:
       checks: ${{ steps.count.outputs.checks }}
       timing: ${{ steps.count.outputs.timing }}
+      skipped: ${{ steps.count.outputs.skipped }}
     steps:
       - name: Check out the code
         uses: actions/checkout@v7
@@ -102,6 +103,11 @@ jobs:
       # Morrow site, the security headers are there, plain HTTP is redirected,
       # and wp-login.php, wp-admin and the REST API are closed, both through
       # the CDN and on the Fly.io address behind it.
+      #
+      # With Bot Fight Mode on, Cloudflare refuses GitHub's runners (403), and
+      # its only exception is by address. The script then asks the new machine
+      # the same questions under the public host name, with the CDN left out,
+      # and says so; the summary repeats it.
       - name: Check the live site
         env:
           SITE_URL: ${{ needs.deploy.outputs.site_url }}
@@ -114,8 +120,10 @@ jobs:
         run: |
           checks=$(grep -oE '^All [0-9]+ checks passed' "$RUNNER_TEMP/live.txt" 2>/dev/null | grep -oE '[0-9]+' || true)
           timing=$(grep -E '^info  time to first byte' "$RUNNER_TEMP/live.txt" 2>/dev/null | sed 's/^info  //' || true)
+          skipped=$(grep -E '^Not checked: ' "$RUNNER_TEMP/live.txt" 2>/dev/null | sed 's/^Not checked: //; s/\.$//' || true)
           echo "checks=$checks" >> "$GITHUB_OUTPUT"
           echo "timing=$timing" >> "$GITHUB_OUTPUT"
+          echo "skipped=$skipped" >> "$GITHUB_OUTPUT"
 
   summary:
     name: Summary
@@ -134,6 +142,7 @@ jobs:
           SITE_URL: ${{ needs.deploy.outputs.site_url }}
           LIVE_CHECKS: ${{ needs.verify.outputs.checks }}
           TIMING: ${{ needs.verify.outputs.timing }}
+          NOT_CHECKED: ${{ needs.verify.outputs.skipped }}
         run: |
           result() {
             case $1 in
@@ -162,5 +171,5 @@ jobs:
             echo "|---|---|---|"
             echo "| Checks | $(result "$CHECKS") | every stage of the CI workflow (its own table is in this run) |"
             echo "| Deploy to Fly.io | $(result "$DEPLOY") | app \`${APP:--}\`, image built by Fly.io from this commit, one machine |"
-            echo "| Check the live site | $(result "$VERIFY") | ${LIVE_CHECKS:--} checks from the outside${TIMING:+; $TIMING} |"
+            echo "| Check the live site | $(result "$VERIFY") | ${LIVE_CHECKS:--} checks from the outside${TIMING:+; $TIMING}${NOT_CHECKED:+; not checked from here: $NOT_CHECKED} |"
           } >> "$GITHUB_STEP_SUMMARY"

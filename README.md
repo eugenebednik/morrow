@@ -143,6 +143,11 @@ again, then `flyctl deploy`, then [`bin/check-live.sh`](bin/check-live.sh) again
 live address, which confirms that the site answers and that wp-admin, the login page and
 the REST API are closed to the public. One deployment runs at a time.
 
+With Bot Fight Mode on, Cloudflare answers GitHub's runners with 403. From there the
+script asks the new machine the same questions under the public host name, with
+Cloudflare left out, and the summary says that Cloudflare itself was not checked. Run
+from a home or office network, the same script goes through Cloudflare.
+
 Each run ends with a summary table: what every stage covered, the image size, and the
 versions of WordPress, PHP and nginx inside it. The deploy token is a repository secret
 limited to this one app; the workflows have read-only access to the repository.
