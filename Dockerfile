@@ -101,8 +101,8 @@ RUN addgroup -g 1000 morrow \
 # sets a password, the entrypoint uses it to migrate the database, and it runs
 # WordPress's scheduled events (docker/cron-runner.sh).
 # Version and checksum change together: bin/update-versions.py --apply wp-cli
-ARG WP_CLI_VERSION=2.12.0
-ARG WP_CLI_SHA256=ce34ddd838f7351d6759068d09793f26755463b4a4610a5a5c0a97b68220d85c
+ARG WP_CLI_VERSION=3.0.1
+ARG WP_CLI_SHA256=9fa301a5a49818abc77f5a0c70656978487cefc53150c1abc3ac2562d733a161
 RUN curl -fsSL -o /usr/local/lib/wp-cli.phar \
         "https://github.com/wp-cli/wp-cli/releases/download/v${WP_CLI_VERSION}/wp-cli-${WP_CLI_VERSION}.phar" \
     && echo "${WP_CLI_SHA256}  /usr/local/lib/wp-cli.phar" | sha256sum -c -
