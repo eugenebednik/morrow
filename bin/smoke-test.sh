@@ -138,6 +138,15 @@ echo "$headers" | grep -iq '^X-Powered-By:' && fail "/: X-Powered-By is present"
 echo "$headers" | grep -Eiq '^Server: .*[0-9]' && fail "/: the Server header shows a version"
 ok "/ hides the PHP and nginx versions"
 
+# --- search engines are told to stay out: pages by tag and header, files by header ---
+want_header X-Robots-Tag 'noindex, nofollow$'
+curl -s --max-time 30 "$BASE/" | grep -Eiq "<meta name=['\"]robots['\"] content=['\"][^'\"]*noindex" \
+    || fail "/: the robots meta tag (noindex) is missing"
+ok "/ carries the robots meta tag (noindex)"
+robots=$(header X-Robots-Tag "$BASE/wp-content/themes/morrow/style.css")
+[[ $robots == "noindex, nofollow" ]] || fail "style.css: X-Robots-Tag is \"$robots\", expected \"noindex, nofollow\" (files have no meta tag)"
+ok "a file (the theme's style sheet) has X-Robots-Tag: noindex, nofollow"
+
 # --- static files ------------------------------------------------------------
 asset=/wp-content/themes/morrow/style.css
 expect_status 200 "$asset" "$BASE$asset"
