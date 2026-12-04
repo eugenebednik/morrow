@@ -19,8 +19,13 @@ export SITE_URL="${SITE_URL:-}"
 unset ORIGIN_AUTH_SECRET
 
 export HOME=/home/$APP_USER
+# WP-CLI 3 shows a PHP warning only when WP_DEBUG is on, and it switches PHP's
+# log_errors off as well. This switches it on again, as docker/php/php.ini has
+# it, so that a warning is printed where WP-CLI 2 printed it: on stderr, which
+# is the container log for what the entrypoint and the cron runner run.
+log_errors='WP_CLI::add_hook( "after_wp_load", static function () { ini_set( "log_errors", "1" ); } );'
 # exec: WP-CLI replaces this shell, so a signal sent to "wp" reaches PHP itself.
 if [ "$(id -u)" = 0 ]; then
-    exec su-exec "$APP_USER:$APP_USER" php /usr/local/lib/wp-cli.phar --path="$WEB_ROOT" "$@"
+    exec su-exec "$APP_USER:$APP_USER" php /usr/local/lib/wp-cli.phar --path="$WEB_ROOT" --exec="$log_errors" "$@"
 fi
-exec php /usr/local/lib/wp-cli.phar --path="$WEB_ROOT" "$@"
+exec php /usr/local/lib/wp-cli.phar --path="$WEB_ROOT" --exec="$log_errors" "$@"
