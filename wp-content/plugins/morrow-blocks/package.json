@@ -14,5 +14,9 @@
   "devDependencies": {
     "@wordpress/icons": "21.1.0",
     "@wordpress/scripts": "37.3.0"
+  },
+  "overrides": {
+    "markdownlint-cli@<0.50.1": "^0.50.1",
+    "katex@<0.18.2": "^0.19.1"
   }
 }
