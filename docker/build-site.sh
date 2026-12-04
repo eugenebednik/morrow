@@ -32,7 +32,9 @@ wp user update eugene --display_name="Eugene Bednik" --first_name=Eugene --last_
 
 # Settings the seed should already see.
 wp rewrite structure '/%postname%/'
-# "Discourage search engines": a demo should not be indexed.
+# "Discourage search engines": a demo should not be indexed. WordPress then puts a robots meta
+# tag (noindex, nofollow) on every page; nginx adds the same as a header to every response, files
+# included (docker/nginx/snippets/headers-basic.conf).
 wp option update blog_public 0
 # No avatars: they are loaded from gravatar.com, an outside request nobody needs.
 wp option update show_avatars 0

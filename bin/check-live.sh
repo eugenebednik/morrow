@@ -88,6 +88,9 @@ for header in Content-Security-Policy X-Content-Type-Options X-Frame-Options Ref
     grep -iq "^$header:" "$headers" || fail "/: the $header header is missing"
 done
 ok "/ has the security headers (CSP, nosniff, frame options, referrer policy)"
+grep -Eiq '^X-Robots-Tag: .*noindex' "$headers" || fail "/: X-Robots-Tag: noindex is missing (a demo site stays out of search indexes)"
+grep -Eiq "<meta name=['\"]robots['\"] content=['\"][^'\"]*noindex" "$body" || fail "/: the robots meta tag (noindex) is missing"
+ok "/ tells search engines not to index it (header and meta tag)"
 if grep -iq '^X-Powered-By:' "$headers"; then fail "/: X-Powered-By is present"; fi
 ok "/ does not say which PHP runs it"
 # Compressed for every client, also one that takes gzip but not Brotli. Behind a
