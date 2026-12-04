@@ -55,7 +55,7 @@ updates:
       day: monday
     ignore:
       # The Node line is chosen by hand (even numbers are the long-term ones),
-      # together with the node-version in ci.yml. The 24-slim tag follows 24.x
+      # together with the node-version in ci.yml. The 26-slim tag follows 26.x
       # by itself.
       - dependency-name: node
         update-types: ['version-update:semver-major']

@@ -21,8 +21,8 @@
 # ---------------------------------------------------------------------------
 # Debian, not Alpine: the same C library as the CI runner, so a native npm
 # dependency behaves the same in both. Nothing of this stage is shipped.
-# The Node line (24) is chosen by hand; .github/workflows/ci.yml uses the same one.
-FROM node:24-slim AS plugin
+# The Node line (26) is chosen by hand; .github/workflows/ci.yml uses the same one.
+FROM node:26-slim AS plugin
 WORKDIR /plugin
 ENV NPM_CONFIG_FUND=false \
     NPM_CONFIG_AUDIT=false \
