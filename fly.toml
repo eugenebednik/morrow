@@ -88,8 +88,9 @@ swap_size_mb = 256
 #     sizes became WebP)                                 174 MB peak,
 #                                                        limit never reached
 # php-fpm is capped at 4 workers of 128 MB each (docker/php/), and one
-# scheduled-event run at a time with a four-minute limit (WP-CLI itself lifts
-# PHP's memory limit), so the worst case is bounded; the swap above covers it.
+# scheduled-event run at a time with a four-minute limit (WP-CLI 3 keeps
+# PHP's 128 MB limit as well), so the worst case is bounded; the swap above
+# covers it.
 # 512 MB would cost twice as much for memory this site was not seen to use.
 [[vm]]
   size = "shared-cpu-1x"
