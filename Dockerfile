@@ -4,7 +4,7 @@
 # nginx + php-fpm on Alpine, SQLite instead of MySQL, the seeded site built in.
 #
 #   plugin   Node: builds wp-content/plugins/morrow-blocks
-#   base     Alpine, PHP 8.4, nginx, WP-CLI (shared by the two stages below)
+#   base     Alpine, PHP 8.5, nginx, WP-CLI (shared by the two stages below)
 #   build    downloads WordPress, installs it and runs the seed into SQLite
 #   runtime  what runs: code read-only, database and uploads on /data
 #
@@ -76,20 +76,20 @@ FROM alpine:3.24.4 AS base
 #   gd exif fileinfo zip  media uploads and the theme export in wp-admin
 #   dom xml simplexml xmlreader mbstring ctype iconv curl openssl sodium   WordPress core
 #   phar posix tokenizer  WP-CLI
-#   opcache               speed
+# OPcache (speed) needs no package: since PHP 8.5 it is part of PHP itself.
 # nginx-mod-http-brotli: brotli is one package away on Alpine, so it is on.
 # su-exec: the entrypoint starts as root (the volume is root-owned) and drops to "morrow".
 RUN apk add --no-cache \
-        php84 php84-fpm php84-opcache \
-        php84-pdo_sqlite php84-sqlite3 \
-        php84-gd php84-exif php84-fileinfo php84-zip \
-        php84-dom php84-xml php84-simplexml php84-xmlreader \
-        php84-mbstring php84-ctype php84-iconv php84-curl php84-openssl php84-sodium \
-        php84-phar php84-posix php84-tokenizer \
+        php85 php85-fpm \
+        php85-pdo_sqlite php85-sqlite3 \
+        php85-gd php85-exif php85-fileinfo php85-zip \
+        php85-dom php85-xml php85-simplexml php85-xmlreader \
+        php85-mbstring php85-ctype php85-iconv php85-curl php85-openssl php85-sodium \
+        php85-phar php85-posix php85-tokenizer \
         nginx nginx-mod-http-brotli \
         curl su-exec \
-    && ln -sf /usr/bin/php84 /usr/local/bin/php \
-    && rm -f /etc/php84/php-fpm.d/www.conf /etc/nginx/http.d/default.conf
+    && ln -sf /usr/bin/php85 /usr/local/bin/php \
+    && rm -f /etc/php85/php-fpm.d/www.conf /etc/nginx/http.d/default.conf
 
 # One unprivileged user for nginx workers, php-fpm workers and WP-CLI. They share
 # it so that PHP can delete nginx's cache files. The id is fixed: files on the
@@ -107,8 +107,8 @@ RUN curl -fsSL -o /usr/local/lib/wp-cli.phar \
         "https://github.com/wp-cli/wp-cli/releases/download/v${WP_CLI_VERSION}/wp-cli-${WP_CLI_VERSION}.phar" \
     && echo "${WP_CLI_SHA256}  /usr/local/lib/wp-cli.phar" | sha256sum -c -
 
-COPY docker/php/php.ini      /etc/php84/conf.d/90-morrow.ini
-COPY docker/php/php-fpm.conf /etc/php84/php-fpm.conf
+COPY docker/php/php.ini      /etc/php85/conf.d/90-morrow.ini
+COPY docker/php/php-fpm.conf /etc/php85/php-fpm.conf
 COPY docker/lib.sh           /usr/local/lib/morrow/lib.sh
 COPY docker/install-seed.php /usr/local/lib/morrow/install-seed.php
 COPY --chmod=755 docker/wp   /usr/local/bin/wp

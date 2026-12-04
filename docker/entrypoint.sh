@@ -107,7 +107,7 @@ unset secret ORIGIN_AUTH_SECRET
 empty_page_cache
 
 # A clean environment: php-fpm passes only what docker/php/php-fpm.conf names.
-env -i PATH="$PATH" SITE_URL="$SITE_URL" php-fpm84 --nodaemonize --fpm-config /etc/php84/php-fpm.conf &
+env -i PATH="$PATH" SITE_URL="$SITE_URL" php-fpm85 --nodaemonize --fpm-config /etc/php85/php-fpm.conf &
 fpm_pid=$!
 env -i PATH="$PATH" nginx -e /dev/stderr -g 'daemon off;' &
 nginx_pid=$!

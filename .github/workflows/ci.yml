@@ -139,11 +139,11 @@ jobs:
         with:
           ref: ${{ inputs.ref }}   # empty on a push or pull request: the commit that started the run
 
-      # The PHP version of the image (Alpine's php84 packages).
-      - name: Set up PHP 8.4
+      # The PHP version of the image (Alpine's php85 packages).
+      - name: Set up PHP 8.5
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           coverage: none
 
       # The theme, the plugin, the seed and the container's own PHP files.
@@ -179,10 +179,10 @@ jobs:
         with:
           ref: ${{ inputs.ref }}   # empty on a push or pull request: the commit that started the run
 
-      - name: Set up PHP 8.4
+      - name: Set up PHP 8.5
         uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: '8.5'
           coverage: none
           tools: composer:v2
 
@@ -384,7 +384,7 @@ jobs:
             echo "| Lint blocks | $(result "$LINT") | ESLint and Stylelint over the block sources |"
             echo "| Build blocks | $(result "$BUILD_BLOCKS") | ${BLOCKS:--} blocks built with webpack |"
             echo "| PHP syntax check | $(result "$PHP_SYNTAX") | ${FILES:--} PHP files: theme, plugin, seed, container |"
-            echo "| PHP unit tests | $(result "$PHP_TESTS") | ${TESTS:--} tests, ${ASSERTIONS:--} assertions (PHPUnit, PHP 8.4) |"
+            echo "| PHP unit tests | $(result "$PHP_TESTS") | ${TESTS:--} tests, ${ASSERTIONS:--} assertions (PHPUnit, PHP 8.5) |"
             echo "| Build image | $(result "$IMAGE") | ${SIZE_MB:--} MB (${ARCHIVE_MB:--} MB compressed): WordPress ${WORDPRESS:--}, SQLite plugin ${SQLITE:--}, WP-CLI ${WP_CLI:--}, PHP ${PHP:--}, nginx ${NGINX:--} |"
             echo "| Smoke test the container | $(result "$SMOKE") | ${CHECKS:--} HTTP checks; ${PAGES:--} pages opened in headless Chrome and checked for CSP violations and console errors |"
           } >> "$GITHUB_STEP_SUMMARY"
