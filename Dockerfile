@@ -125,10 +125,10 @@ RUN mkdir -p /var/www/html /data \
 FROM base AS build
 
 ARG WP_VERSION=7.1.5
-ARG SQLITE_PLUGIN_VERSION=3.1.3
+ARG SQLITE_PLUGIN_VERSION=3.2.0
 # sha256 of sqlite-database-integration.<version>.zip from downloads.wordpress.org.
 # Version and checksum change together: bin/update-versions.py --apply sqlite
-ARG SQLITE_PLUGIN_SHA256=f6ce35e8419d0b9326221a907627d905e25c2a5ba2afc86492811f14c851efe0
+ARG SQLITE_PLUGIN_SHA256=e2878e7b130cdd607fdd7b5f39991383c8d8452944202f3c20aa9d2860a2377c
 
 # Where build-site.sh leaves the seeded database for the runtime stage.
 RUN install -d -o morrow -g morrow /seed-out
