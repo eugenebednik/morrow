@@ -68,7 +68,7 @@ RUN set -eu; \
 # ---------------------------------------------------------------------------
 # The full patch version: a new Alpine patch release then arrives as a pull
 # request, and merging it rebuilds the layer below with the packages of that day.
-FROM alpine:3.24.4 AS base
+FROM alpine:3.25.0 AS base
 
 # PHP from Alpine's packages: only the extensions WordPress uses, no compiler.
 #   pdo_sqlite            the database (SQLite Database Integration plugin)
