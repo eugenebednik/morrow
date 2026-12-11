@@ -124,7 +124,7 @@ RUN mkdir -p /var/www/html /data \
 # ---------------------------------------------------------------------------
 FROM base AS build
 
-ARG WP_VERSION=7.1.5
+ARG WP_VERSION=7.2
 ARG SQLITE_PLUGIN_VERSION=3.1.3
 # sha256 of sqlite-database-integration.<version>.zip from downloads.wordpress.org.
 # Version and checksum change together: bin/update-versions.py --apply sqlite
