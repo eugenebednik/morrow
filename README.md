@@ -167,6 +167,9 @@ pipeline looks for updates instead:
   result on the pull request.
 * [Dependabot](.github/dependabot.yml) does the same weekly for the GitHub Actions, the
   npm and Composer packages and the base images.
+* [`audit.yml`](.github/workflows/audit.yml) checks the locked npm and Composer packages
+  for known vulnerabilities every night and on every push to `main`. A finding fails the
+  run, and GitHub sends an email.
 * Nothing merges itself. `bin/update-versions.py` shows what is newer and changes
   nothing.
 
@@ -176,8 +179,8 @@ pull requests".
 
 GitHub switches off scheduled workflows in a public repository after 60 days without
 activity in it, and sends a warning by email first. Merging any pull request counts as
-activity. If the check is switched off, turn it back on under Actions > Update check
-> Enable workflow.
+activity. If they are switched off, turn each back on under Actions > Update check, and
+Actions > Audit, with Enable workflow.
 
 ## Hosting
 
