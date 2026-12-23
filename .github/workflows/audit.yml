@@ -1,0 +1,73 @@
+name: Audit
+
+# Known vulnerabilities in the locked packages of the blocks plugin:
+#
+#   npm audit       GitHub's advisory database   @wordpress/scripts and what it brings along
+#   composer audit  Packagist's advisories       PHPUnit
+#
+# None of them is in the image that runs the site: they build and test the
+# blocks. WordPress, the SQLite plugin and WP-CLI are looked after by
+# update-check.yml.
+#
+# It runs every night as well as on every push to main, because advisories are
+# published without anyone pushing. A finding fails this workflow and GitHub
+# emails the failure. deploy.yml does not wait for it, so an urgent fix can
+# still ship while an advisory is open.
+on:
+  schedule:
+    - cron: '13 5 * * *'   # every day at 05:13 UTC, ten minutes before the update check
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+# Nothing here writes to the repository.
+permissions:
+  contents: read
+
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+    working-directory: wp-content/plugins/morrow-blocks
+
+jobs:
+  npm:
+    name: npm packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      # The same Node line as in ci.yml and the Dockerfile.
+      - name: Set up Node 26
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      # Reads package-lock.json, so nothing has to be installed.
+      - name: Look for known vulnerabilities
+        run: npm audit
+
+  composer:
+    name: Composer packages
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Check out the code
+        uses: actions/checkout@v7
+
+      - name: Set up PHP 8.5
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.5'
+          coverage: none
+          tools: composer:v2
+
+      # Reads composer.lock, so nothing has to be installed.
+      - name: Look for known vulnerabilities
+        run: composer audit --locked --no-interaction
